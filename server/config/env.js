@@ -20,6 +20,22 @@ if (missing.length > 0) {
   );
 }
 
+// Refuse to start in production with weak or copied-from-example JWT
+// secrets: anyone who knows the value can mint valid login tokens.
+const { findSecretProblems } = require('./secretCheck');
+const secretProblems = findSecretProblems(process.env);
+if (secretProblems.length > 0) {
+  const message =
+    `[Config] Insecure JWT secrets:\n  ${secretProblems.join('\n  ')}\n` +
+    `Generate new values with: node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`;
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error(message);
+  }
+  if (process.env.NODE_ENV !== 'test') {
+    console.warn(message);
+  }
+}
+
 const config = Object.freeze({
   env: process.env.NODE_ENV,
   port: Number(process.env.PORT),
