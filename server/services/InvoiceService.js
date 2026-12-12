@@ -11,6 +11,18 @@ const companyRepo = new CompanyRepository(db);
 
 const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 
+// Statuses an invoice may be created in. Paid/partial must come from recorded
+// payments (or the status endpoint), never from the create payload.
+const CREATABLE_STATUSES = ['draft', 'pending', 'sent'];
+
+// Columns the server owns. Any of these in the create payload is dropped so a
+// client can't set balances, numbering, ownership or audit fields directly.
+const SERVER_OWNED_INVOICE_FIELDS = [
+  'id', 'company_id', 'invoice_no', 'amount_paid', 'amount_due', 'paid_at',
+  'sent_at', 'viewed_at', 'last_reminder_sent', 'is_deleted', 'deleted_at',
+  'created_by', 'updated_by', 'created_at', 'updated_at',
+];
+
 class InvoiceService {
   static getInvoices(companyId, queryOptions) {
     const { search, page, limit, sort, order, status, customer_id, from_date, to_date } = queryOptions;
@@ -101,7 +113,18 @@ class InvoiceService {
   }
 
   static createInvoice(companyId, data, userId = null) {
-    const { items, ...invoiceFields } = data;
+    const { items, ...rawFields } = data;
+
+    const invoiceFields = { ...rawFields };
+    for (const field of SERVER_OWNED_INVOICE_FIELDS) delete invoiceFields[field];
+
+    if (invoiceFields.status === undefined || invoiceFields.status === null || invoiceFields.status === '') {
+      invoiceFields.status = 'draft';
+    } else if (!CREATABLE_STATUSES.includes(invoiceFields.status)) {
+      throw new ValidationError(
+        `A new invoice can only be created as ${CREATABLE_STATUSES.join(', ')}. Record a payment to mark it paid.`
+      );
+    }
 
     if (!items || items.length === 0) {
       throw new ValidationError('Invoice must contain at least one line item.');
