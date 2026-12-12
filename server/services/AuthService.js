@@ -112,6 +112,99 @@ function sanitizeUser(user) {
   return safe;
 }
 
+// ── Microsoft ID token verification ──────────────────────────
+
+const MS_JWKS_URL = 'https://login.microsoftonline.com/common/discovery/v2.0/keys';
+// Tenant ID Microsoft uses for personal (consumer) accounts.
+const MS_CONSUMER_TENANT_ID = '9188040d-6c67-4c5b-b112-36a304b66dad';
+const MS_JWKS_TTL_MS = 60 * 60 * 1000;       // cache keys for an hour
+const MS_JWKS_MIN_REFETCH_MS = 5 * 60 * 1000; // unknown kid: refetch at most every 5 min
+const TENANT_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const msJwksCache = { keys: null, fetchedAt: 0 };
+
+async function getMicrosoftSigningKey(kid) {
+  const find = () => (msJwksCache.keys || []).find((k) => k.kid === kid);
+  const age = Date.now() - msJwksCache.fetchedAt;
+
+  let jwk = age < MS_JWKS_TTL_MS ? find() : undefined;
+  // Refetch when the cache is stale, or when the kid is unknown (key
+  // rotation) — but rate-limited so random kids can't trigger a fetch storm.
+  if (!jwk && (!msJwksCache.keys || age >= MS_JWKS_MIN_REFETCH_MS)) {
+    const res = await fetch(MS_JWKS_URL);
+    if (!res.ok) throw new Error('Failed to fetch Microsoft signing keys.');
+    const body = await res.json();
+    msJwksCache.keys = Array.isArray(body.keys) ? body.keys : [];
+    msJwksCache.fetchedAt = Date.now();
+    jwk = find();
+  }
+  if (!jwk) throw new Error(`No Microsoft signing key matches kid ${kid}.`);
+
+  return crypto.createPublicKey({ key: jwk, format: 'jwk' }).export({ type: 'spki', format: 'pem' });
+}
+
+/** MICROSOFT_TENANT_ID: a tenant GUID, or common / organizations / consumers. */
+function getMicrosoftTenantSetting() {
+  return String(process.env.MICROSOFT_TENANT_ID || 'common').trim().toLowerCase();
+}
+
+function isMicrosoftTenantAllowed(tid) {
+  const setting = getMicrosoftTenantSetting();
+  if (setting === 'common') return true;
+  if (setting === 'consumers') return tid === MS_CONSUMER_TENANT_ID;
+  if (setting === 'organizations') return tid !== MS_CONSUMER_TENANT_ID;
+  return tid.toLowerCase() === setting;
+}
+
+function isSingleMicrosoftTenant() {
+  return TENANT_ID_PATTERN.test(getMicrosoftTenantSetting());
+}
+
+async function verifyMicrosoftIdToken(idToken, clientId) {
+  const parts = idToken.split('.');
+  if (parts.length !== 3) throw new Error('Malformed JWT.');
+
+  // The unverified header/body are read only to pick the signing key and to
+  // build the expected issuer; every claim is re-checked by jwt.verify below.
+  const header = JSON.parse(Buffer.from(parts[0], 'base64url').toString());
+  const unverified = JSON.parse(Buffer.from(parts[1], 'base64url').toString());
+  const tid = unverified.tid;
+
+  if (typeof tid !== 'string' || !TENANT_ID_PATTERN.test(tid)) {
+    throw new Error('Token has no valid tenant ID.');
+  }
+  if (!isMicrosoftTenantAllowed(tid)) {
+    throw new Error('Token tenant is not allowed for this workspace.');
+  }
+
+  const key = await getMicrosoftSigningKey(header.kid);
+  return jwt.verify(idToken, key, {
+    algorithms: ['RS256'],
+    audience: clientId,
+    issuer: [
+      `https://login.microsoftonline.com/${tid}/v2.0`,
+      `https://sts.windows.net/${tid}/`,
+    ],
+  });
+}
+
+/**
+ * Returns the token's email only when it can be trusted to identify a user:
+ *  - personal Microsoft accounts (Microsoft verifies those addresses), or
+ *  - work/school accounts whose email Microsoft marks domain-verified
+ *    (xms_edov optional claim), or
+ *  - any account when the deployment is locked to a single tenant GUID.
+ */
+function getTrustedMicrosoftEmail(payload) {
+  const email = payload && payload.email;
+  if (typeof email !== 'string' || !email.includes('@')) return null;
+
+  if (payload.tid === MS_CONSUMER_TENANT_ID) return email;
+  if (payload.xms_edov === true || payload.xms_edov === 'true' || payload.xms_edov === 1) return email;
+  if (isSingleMicrosoftTenant()) return email;
+  return null;
+}
+
 function createTwoFactorChallenge(user) {
   return jwt.sign(
     { type: TOKEN_TYPES.TWO_FACTOR_CHALLENGE, purpose: 'two_factor_login', userId: user.id },
@@ -623,80 +716,30 @@ class AuthService {
       throw new ValidationError('Microsoft Sign-In is not configured for this workspace.');
     }
 
-    // ── Verify the Microsoft ID token properly against the JWKS endpoint ──
-    // Microsoft ID tokens are RS256-signed. We fetch the public keys from the
-    // well-known JWKS URI and use jsonwebtoken to fully verify the signature,
-    // audience, and issuer — unlike jwt.decode() which provides zero security.
+    if (typeof idToken !== 'string' || !idToken) {
+      throw new AuthError('Microsoft sign-in failed: no ID token was provided.');
+    }
+
+    // Full verification: RS256 signature against Microsoft's published keys,
+    // audience = our client ID, issuer = the token's own tenant, and the
+    // tenant must be one this deployment allows (MICROSOFT_TENANT_ID).
     let payload;
     try {
-      // Step 1: Get the key ID and tenant ID from the unverified header/body.
-      // We only use these to (a) look up the right JWKS key and (b) build the
-      // correct per-tenant issuer URL — NOT to trust any claims yet.
-      const parts = idToken.split('.');
-      if (parts.length !== 3) throw new Error('Malformed JWT');
-
-      const header      = JSON.parse(Buffer.from(parts[0], 'base64url').toString());
-      const unverBody   = JSON.parse(Buffer.from(parts[1], 'base64url').toString());
-      const kid         = header.kid;
-      const tid         = unverBody.tid; // tenant ID — used to build issuer URL only
-
-      // Step 2: Fetch Microsoft's public JWKS (module-scoped cache, 1-hour TTL)
-      if (!loginWithMicrosoft._jwksCache || Date.now() > loginWithMicrosoft._jwksCacheExpiry) {
-        const jwksRes = await fetch('https://login.microsoftonline.com/common/discovery/v2.0/keys');
-        if (!jwksRes.ok) throw new Error('Failed to fetch Microsoft JWKS');
-        loginWithMicrosoft._jwksCache       = await jwksRes.json();
-        loginWithMicrosoft._jwksCacheExpiry = Date.now() + 60 * 60 * 1000; // 1 hour
-      }
-      const jwks = loginWithMicrosoft._jwksCache;
-
-      // Step 3: Find the matching public key
-      const jwk = jwks.keys?.find(k => k.kid === kid);
-      if (!jwk) throw new Error(`No matching JWKS key for kid: ${kid}`);
-
-      // Step 4: Convert JWK → PEM
-      const publicKey = require('crypto').createPublicKey({ key: jwk, format: 'jwk' });
-      const pemKey    = publicKey.export({ type: 'spki', format: 'pem' });
-
-      // Step 5: Full verification — signature, audience, issuer.
-      // tid is now known (decoded above), so the issuer URLs are correct.
-      const expectedIssuers = tid
-        ? [
-            `https://login.microsoftonline.com/${tid}/v2.0`,
-            `https://sts.windows.net/${tid}/`,
-          ]
-        : undefined; // omit for personal accounts — fallback path handles them
-
-      payload = jwt.verify(idToken, pemKey, {
-        algorithms:       ['RS256'],
-        audience:         msClientId,
-        ...(expectedIssuers ? { issuer: expectedIssuers } : {}),
-        ignoreExpiration: false,
-      });
+      payload = await verifyMicrosoftIdToken(idToken, msClientId);
     } catch (verifyErr) {
-      // Fallback: personal/consumer Microsoft accounts use a different issuer
-      // format. Retry without strict issuer enforcement, but still verify the
-      // signature and audience so the token cannot be forged.
-      try {
-        const parts  = idToken.split('.');
-        const header = JSON.parse(Buffer.from(parts[0], 'base64url').toString());
-        const jwk    = loginWithMicrosoft._jwksCache?.keys?.find(k => k.kid === header.kid);
-        if (jwk) {
-          const publicKey = require('crypto').createPublicKey({ key: jwk, format: 'jwk' });
-          const pemKey    = publicKey.export({ type: 'spki', format: 'pem' });
-          payload = jwt.verify(idToken, pemKey, { algorithms: ['RS256'], audience: msClientId });
-        }
-      } catch (_) { /* fall through */ }
-
-      if (!payload) {
-        throw new AuthError('Microsoft sign-in verification failed. Please try again.');
-      }
+      throw new AuthError('Microsoft sign-in verification failed. Please try again.');
     }
 
-    if (!payload?.email && !payload?.preferred_username) {
-      throw new AuthError('Microsoft sign-in failed: email claim missing from token.');
+    // Only a verified email may be matched to an account. preferred_username
+    // is never used: it is not verified and any tenant can set it to anything.
+    const trustedEmail = getTrustedMicrosoftEmail(payload);
+    if (!trustedEmail) {
+      throw new AuthError(
+        'Microsoft sign-in failed: your Microsoft account did not provide a verified email address.'
+      );
     }
 
-    const normalizedEmail = (payload.email || payload.preferred_username).toLowerCase().trim();
+    const normalizedEmail = trustedEmail.toLowerCase().trim();
     const user = userRepo.findByEmail(normalizedEmail);
 
     if (!user) {
@@ -715,6 +758,12 @@ class AuthService {
     }
 
     return completeLogin(user, ip);
+  }
+
+  /** Test hook: clears the cached Microsoft signing keys. */
+  static _resetMicrosoftKeyCache() {
+    msJwksCache.keys = null;
+    msJwksCache.fetchedAt = 0;
   }
 
 
