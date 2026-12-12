@@ -17,13 +17,17 @@ const companyRepo = new CompanyRepository(db);
 
 // ── Helpers ───────────────────────────────────────────────────
 
+const { TOKEN_TYPES } = require('../utils/tokenTypes');
+
 /**
  * Sign an access token (short-lived).
  * @param {object} payload
  * @returns {string}
  */
 function signAccessToken(payload) {
-  return jwt.sign(payload, process.env.JWT_SECRET, {
+  // `type` lets authenticate() refuse any other token signed with the same
+  // secret (e.g. the 2FA challenge token) from being used as a login token.
+  return jwt.sign({ ...payload, type: TOKEN_TYPES.ACCESS }, process.env.JWT_SECRET, {
     expiresIn: process.env.JWT_ACCESS_EXPIRE || '15m',
   });
 }
@@ -34,7 +38,7 @@ function signAccessToken(payload) {
  * @returns {string}
  */
 function signRefreshToken(payload) {
-  return jwt.sign({ ...payload, jti: uuidv4() }, process.env.JWT_REFRESH_SECRET, {
+  return jwt.sign({ ...payload, type: TOKEN_TYPES.REFRESH, jti: uuidv4() }, process.env.JWT_REFRESH_SECRET, {
     expiresIn: process.env.JWT_REFRESH_EXPIRE || '7d',
   });
 }
@@ -110,7 +114,7 @@ function sanitizeUser(user) {
 
 function createTwoFactorChallenge(user) {
   return jwt.sign(
-    { purpose: 'two_factor_login', userId: user.id },
+    { type: TOKEN_TYPES.TWO_FACTOR_CHALLENGE, purpose: 'two_factor_login', userId: user.id },
     process.env.JWT_SECRET,
     { expiresIn: '5m' }
   );
@@ -368,6 +372,10 @@ class AuthService {
       if (err.name === 'TokenExpiredError') {
         throw new AuthError('Refresh token has expired. Please log in again.');
       }
+      throw new AuthError('Invalid refresh token.');
+    }
+
+    if (payload.type !== TOKEN_TYPES.REFRESH) {
       throw new AuthError('Invalid refresh token.');
     }
 
@@ -726,8 +734,14 @@ class AuthService {
     try { speakeasy = require('speakeasy'); }
     catch { throw new ValidationError('2FA module not installed. Run: npm install speakeasy'); }
 
-    const user = db.prepare('SELECT id, email FROM users WHERE id = ? AND is_deleted = 0').get(userId);
+    const user = db.prepare('SELECT id, email, totp_enabled FROM users WHERE id = ? AND is_deleted = 0').get(userId);
     if (!user) throw new NotFoundError('User not found.');
+
+    // Re-enrolling would overwrite the secret and switch 2FA off without the
+    // password check that disableTotp() requires. Make the user disable first.
+    if (user.totp_enabled) {
+      throw new ValidationError('Two-factor authentication is already enabled. Disable it (with your password) before enrolling a new authenticator.');
+    }
 
     const config = require('../config/env');
     const secret = speakeasy.generateSecret({
@@ -791,7 +805,8 @@ class AuthService {
     } catch (_) {
       throw new AuthError('Two-factor login challenge is invalid or has expired.');
     }
-    if (challenge.purpose !== 'two_factor_login' || !challenge.userId) {
+    if (challenge.type !== TOKEN_TYPES.TWO_FACTOR_CHALLENGE ||
+        challenge.purpose !== 'two_factor_login' || !challenge.userId) {
       throw new AuthError('Two-factor login challenge is invalid.');
     }
 

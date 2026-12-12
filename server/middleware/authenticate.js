@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const jwt  = require('jsonwebtoken');
 const db   = require('../config/database');
 const { AuthError } = require('../utils/ApiError');
+const { TOKEN_TYPES } = require('../utils/tokenTypes');
 
 /**
  * Extracts the Bearer token from the Authorization header.
@@ -41,6 +42,13 @@ async function authenticate(req, res, next) {
       if (err.name === 'TokenExpiredError') {
         throw new AuthError('Access token has expired. Please refresh your session.');
       }
+      throw new AuthError('Invalid authentication token.');
+    }
+
+    // Only access tokens may authenticate a request. The 2FA challenge token
+    // is signed with the same secret, so without this check a password alone
+    // would be enough to use the API.
+    if (payload.type !== TOKEN_TYPES.ACCESS) {
       throw new AuthError('Invalid authentication token.');
     }
 
@@ -114,6 +122,10 @@ async function authenticateRefreshToken(req, res, next) {
       if (err.name === 'TokenExpiredError') {
         throw new AuthError('Refresh token has expired. Please log in again.');
       }
+      throw new AuthError('Invalid refresh token.');
+    }
+
+    if (payload.type !== TOKEN_TYPES.REFRESH) {
       throw new AuthError('Invalid refresh token.');
     }
 
