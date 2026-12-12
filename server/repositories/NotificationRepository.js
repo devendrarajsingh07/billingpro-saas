@@ -44,7 +44,11 @@ class NotificationRepository extends BaseRepository {
       SET is_read = 1, read_at = ?
       WHERE id = ? AND user_id = ? AND company_id = ?
     `).run(now, id, userId, companyId);
-    return this.db.prepare('SELECT * FROM notifications WHERE id = ?').get(id);
+    // Scope the read-back to the caller so another user's notification can't
+    // be fetched by guessing its id.
+    return this.db.prepare(
+      'SELECT * FROM notifications WHERE id = ? AND user_id = ? AND company_id = ?'
+    ).get(id, userId, companyId);
   }
 
   markAllRead(userId, companyId) {

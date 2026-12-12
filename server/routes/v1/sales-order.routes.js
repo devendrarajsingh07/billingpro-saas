@@ -147,7 +147,7 @@ router.post('/', authorize('invoices.create'), (req, res, next) => {
       return soId;
     })();
 
-    const created = db.prepare('SELECT * FROM sales_orders WHERE id = ?').get(result);
+    const created = db.prepare('SELECT * FROM sales_orders WHERE id = ? AND company_id = ?').get(result, req.companyId);
     res.status(201).json(ApiResponse.success(created, 'Sales order created successfully.'));
   } catch (err) { next(err); }
 });
@@ -207,9 +207,14 @@ router.patch('/:id/status', authorize('invoices.update'), (req, res, next) => {
     const { status } = req.body;
     const VALID = ['draft', 'confirmed', 'processing', 'completed', 'cancelled'];
     if (!VALID.includes(status)) return res.status(400).json(ApiResponse.error(`Invalid status. Must be one of: ${VALID.join(', ')}`));
-    db.prepare(`UPDATE sales_orders SET status = ?, updated_at = datetime('now') WHERE id = ? AND company_id = ?`)
-      .run(status, Number(req.params.id), req.companyId);
-    const updated = db.prepare('SELECT * FROM sales_orders WHERE id = ?').get(Number(req.params.id));
+    const soId = Number(req.params.id);
+    const result = db.prepare(`
+      UPDATE sales_orders SET status = ?, updated_at = datetime('now')
+      WHERE id = ? AND company_id = ? AND is_deleted = 0
+    `).run(status, soId, req.companyId);
+    if (result.changes === 0) return res.status(404).json(ApiResponse.error('Sales order not found.'));
+    // Read back with the tenant filter too — never by id alone.
+    const updated = db.prepare('SELECT * FROM sales_orders WHERE id = ? AND company_id = ?').get(soId, req.companyId);
     res.json(ApiResponse.success(updated, `Sales order ${status}.`));
   } catch (err) { next(err); }
 });

@@ -2,6 +2,7 @@
 
 const db = require('../config/database');
 const NotificationRepository = require('../repositories/NotificationRepository');
+const { NotFoundError } = require('../utils/ApiError');
 
 const notificationRepo = new NotificationRepository(db);
 
@@ -28,7 +29,9 @@ class NotificationService {
   }
 
   static markRead(id, userId, companyId) {
-    return notificationRepo.markRead(Number(id), userId, companyId);
+    const notification = notificationRepo.markRead(Number(id), userId, companyId);
+    if (!notification) throw new NotFoundError('Notification not found.');
+    return notification;
   }
 
   static markAllRead(userId, companyId) {
