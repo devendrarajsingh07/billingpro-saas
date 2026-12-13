@@ -1,6 +1,6 @@
 # BillingPro web client
 
-React 19, Vite 6 and Tailwind CSS 4 power the BillingPro workspace. See the [project README](../README.md#quick-start) for API setup and the [design guide](../DESIGN.md) for layout rules.
+React 19, Vite 6 and Tailwind CSS 4 power the BillingPro workspace. See the [project README](../README.md#-quick-start) for API setup and the [design guide](../DESIGN.md) for layout rules.
 
 ![BillingPro sign-in with a sample invoice feed](../docs/login.png)
 
