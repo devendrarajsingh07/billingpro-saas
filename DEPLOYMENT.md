@@ -92,3 +92,73 @@ new/changed migrations actually do anything (each is idempotent).
 - For a real production domain, put a TLS-terminating reverse proxy
   (e.g. Caddy, Traefik, or a managed load balancer) in front of the
   `client` container rather than exposing port 80 directly.
+
+---
+
+# Hosted deployment: Vercel (client) + Railway (API)
+
+A free setup with no credit card: the React client on Vercel's Hobby plan
+and the Node API on Railway's Free plan, with the SQLite database and
+uploads on a Railway volume so they survive restarts.
+
+| Part | Where | Notes |
+|---|---|---|
+| Client | Vercel project `billingpro-saas`, root directory `client` | Redeploys on every push to `main`. `client/vercel.json` serves `index.html` for client routes. |
+| API | Railway service, root directory `/server` | Built from `server/Dockerfile`, settings in `server/railway.json`. |
+| Data | Railway volume mounted at `/data` | `billing.db` and `uploads/` live here. |
+
+**Free-plan limits to expect.** Railway's Free plan sleeps a service after a
+few minutes without traffic and wakes it on the next request, so the first
+request after a quiet spell is slow. The in-process cron jobs (recurring
+invoices at 01:00, overdue reminders at 08:00) only run while the service is
+awake; the always-on Hobby plan avoids both.
+
+## 1. Create the API service on Railway
+
+1. Sign in at [railway.com](https://railway.com) with GitHub.
+2. **New Project → Deploy from GitHub repo →** `billingpro-saas`.
+3. Open the service's **Settings**:
+   - **Source → Root Directory:** `/server`
+   - **Config-as-code → Railway Config File:** `/server/railway.json`
+     (the config file path does not follow the root directory, so give it in full)
+4. **Attach a volume** to the service with mount path `/data`.
+5. **Variables** — add:
+
+   | Variable | Value |
+   |---|---|
+   | `NODE_ENV` | `production` |
+   | `PORT` | `5001` |
+   | `JWT_SECRET` | output of `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` |
+   | `JWT_REFRESH_SECRET` | a second, different value from the same command |
+   | `JWT_ACCESS_EXPIRE` | `15m` |
+   | `JWT_REFRESH_EXPIRE` | `7d` |
+   | `FRONTEND_URL` | `https://billingpro-saas.vercel.app` |
+   | `DB_PATH` | `/data/billing.db` |
+   | `UPLOAD_DIR` | `/data/uploads` |
+   | `TRUST_PROXY` | `2` (Vercel's rewrite + Railway's edge) |
+
+   Optional integrations (SMTP, Razorpay, Twilio, OAuth) use the same names
+   as `server/.env.example`. The server refuses to start in production with
+   placeholder or short JWT secrets.
+6. **Settings → Networking → Generate Domain**, target port `5001`.
+7. Check `https://<your-domain>.up.railway.app/api/v1/health` returns
+   `"status": "healthy"`.
+
+## 2. Point the client at the API
+
+Add two rewrites to `client/vercel.json`, **above** the catch-all, so the
+browser keeps talking to the Vercel domain and Vercel forwards API and file
+requests to Railway:
+
+```json
+{
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "https://<your-domain>.up.railway.app/api/:path*" },
+    { "source": "/uploads/:path*", "destination": "https://<your-domain>.up.railway.app/uploads/:path*" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}
+```
+
+Push to `main`; Vercel redeploys and the app at
+`https://billingpro-saas.vercel.app` can sign in and load data.
