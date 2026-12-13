@@ -30,6 +30,20 @@ const swaggerSpec = require('./config/swagger');
 
 const app = express();
 
+// Behind proxies (Vercel's rewrite, then Railway's edge) every request arrives
+// from the proxy's address. Trusting the right number of hops makes req.ip the
+// visitor's own address, so rate limits apply per visitor instead of to
+// everyone at once. Set TRUST_PROXY to the hop count (e.g. 2), "true", or an
+// Express trust-proxy value; leave it unset when the API is reached directly.
+if (process.env.TRUST_PROXY) {
+  const raw = process.env.TRUST_PROXY.trim();
+  const trustProxy = /^\d+$/.test(raw) ? Number(raw)
+    : raw === 'true' ? true
+    : raw === 'false' ? false
+    : raw;
+  app.set('trust proxy', trustProxy);
+}
+
 // Initialize audit and auth events
 registerAuthEvents();
 registerNotificationEvents();
