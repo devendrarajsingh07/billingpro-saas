@@ -10,11 +10,12 @@ const authenticate      = require('../../middleware/authenticate').authenticate;
 const authorize         = require('../../middleware/authorize').authorize;
 const ApiResponse       = require('../../utils/ApiResponse');
 const db                = require('../../config/database');
+const { UPLOAD_ROOT }   = require('../../config/paths');
 
-// Multer config — logos go to server/uploads/logos/
+// Multer config — logos go to <UPLOAD_ROOT>/logos/ (server/uploads/logos/ by default)
 const logoStorage = multer.diskStorage({
   destination: (req, file, cb) => {
-    const dir = path.join(__dirname, '../../uploads/logos');
+    const dir = path.join(UPLOAD_ROOT, 'logos');
     fs.mkdirSync(dir, { recursive: true });
     cb(null, dir);
   },

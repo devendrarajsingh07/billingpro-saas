@@ -10,6 +10,7 @@ const path = require('path');
 const morgan = require('morgan');
 
 const config = require('./config/env');
+const { UPLOAD_ROOT } = require('./config/paths');
 const db = require('./config/database');
 const { logger, httpLogger } = require('./utils/logger');
 const runMigrations   = require('./migrations/001_initial_schema');
@@ -77,7 +78,7 @@ app.use(express.json({
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Static files for file uploads
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+app.use('/uploads', express.static(UPLOAD_ROOT));
 
 // General API rate limiting
 app.use('/api/', generalLimiter);

@@ -7,7 +7,7 @@ const multer = require('multer');
 // ============================================================
 // Ensure upload directories exist
 // ============================================================
-const UPLOAD_ROOT = path.resolve(__dirname, '../uploads');
+const { UPLOAD_ROOT } = require('../config/paths');
 const DIRS = {
   logos:       path.join(UPLOAD_ROOT, 'logos'),
   avatars:     path.join(UPLOAD_ROOT, 'avatars'),
