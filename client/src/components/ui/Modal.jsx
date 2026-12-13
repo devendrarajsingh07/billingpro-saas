@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import React, { useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X } from 'lucide-react'
@@ -10,25 +11,22 @@ export default function Modal({
   size = 'md',
   footer = null,
 }) {
-  // Prevent body scroll when modal is open
   useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = 'hidden'
-    } else {
-      document.body.style.overflow = 'unset'
+    if (!isOpen) return
+    function escape(event) {
+      if (event.key === 'Escape') onClose()
     }
-    return () => {
-      document.body.style.overflow = 'unset'
-    }
-  }, [isOpen])
+    document.addEventListener('keydown', escape)
+    return () => document.removeEventListener('keydown', escape)
+  }, [isOpen, onClose])
 
-  return (
+  return createPortal(
     <AnimatePresence>
       {isOpen && (
         <div className="modal-overlay">
           {/* Backdrop overlay */}
           <motion.div
-            className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm"
+            className="fixed inset-0 glass-backdrop"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -37,6 +35,7 @@ export default function Modal({
           
           {/* Modal Container */}
           <motion.div
+            role="dialog" aria-modal="true" aria-label={title}
             className={`modal-box ${size} z-10`}
             initial={{ opacity: 0, scale: 0.95, y: 15 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -45,7 +44,7 @@ export default function Modal({
           >
             <div className="modal-header">
               <h2 className="modal-title">{title}</h2>
-              <button onClick={onClose} className="btn-icon-only">
+              <button type="button" aria-label="Close dialog" onClick={onClose} className="btn-icon-only">
                 <X className="h-5 w-5" />
               </button>
             </div>
@@ -62,6 +61,7 @@ export default function Modal({
           </motion.div>
         </div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.querySelector('.vision')
   )
 }

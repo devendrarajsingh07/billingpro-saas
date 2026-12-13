@@ -1,7 +1,8 @@
+import PageMetrics from '../../components/PageMetrics'
 import React, { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Plus, Search, FileText, Download, CreditCard, Eye, Trash2, Mail, MessageCircle, Copy } from 'lucide-react'
-import { useForm, useFieldArray } from 'react-hook-form'
+import { useForm, useFieldArray, useWatch } from 'react-hook-form'
 import toast from 'react-hot-toast'
 import api from '../../services/api'
 import { formatCurrency, formatDate } from '../../utils/formatters'
@@ -51,7 +52,7 @@ export default function Invoices() {
   })
 
   const { fields, append, remove } = useFieldArray({ control, name: 'items' })
-  const watchItems = watch('items')
+  const watchItems = useWatch({ control, name: 'items' })
   const watchDiscountType = watch('discount_type')
   const watchDiscountValue = watch('discount_value')
   const watchIsRecurring = watch('is_recurring')
@@ -128,7 +129,7 @@ export default function Invoices() {
     setValue('subtotal', subtotal)
     setValue('tax_amount', tax_amount)
     setValue('grand_total', grand)
-  }, [watchItems, watchDiscountType, watchDiscountValue])
+  }, [watchItems, watchDiscountType, watchDiscountValue, setValue])
 
   const openCreateModal = () => {
     setIsNewCustomer(false)
@@ -371,6 +372,11 @@ export default function Invoices() {
         <div style={{ position: 'relative', zIndex: 1 }}>
           <h1 className="page-banner-title">Invoice Management</h1>
           <p className="page-banner-sub">Create GST-ready invoices and record customer collections</p>
+          <PageMetrics figures={[
+            ['Invoices', invoices.length],
+            ['Paid', invoices.filter(r => r.status === 'paid').length],
+            ['Open balance', invoices.filter(r => r.amount_due > 0).length],
+          ]} />
         </div>
         <div className="page-banner-actions">
           <button className="page-banner-btn" onClick={openCreateModal}>
@@ -404,93 +410,95 @@ export default function Invoices() {
           </div>
         ) : invoices.length > 0 ? (
           <div className="table-container">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Invoice No</th>
-                  <th>Customer Name</th>
-                  <th>Date</th>
-                  <th>Grand Total</th>
-                  <th>Amount Due</th>
-                  <th>Status</th>
-                  <th className="text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {invoices.map((inv) => (
-                  <tr key={inv.id}>
-                    <td>
-                      <div className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                        <FileText className="h-4 w-4 text-slate-400" /> #{inv.invoice_no}
-                      </div>
-                    </td>
-                    <td>{inv.customer_name}</td>
-                    <td>{formatDate(inv.date)}</td>
-                    <td className="font-semibold">{formatCurrency(inv.grand_total, company?.currency_code)}</td>
-                    <td className={`font-semibold ${inv.amount_due > 0 ? 'text-rose-500' : 'text-emerald-500'}`}>
-                      {formatCurrency(inv.amount_due, company?.currency_code)}
-                    </td>
-                    <td>
-                      <Badge status={inv.status} />
-                    </td>
-                    <td className="text-right">
-                      <div className="flex justify-end gap-1.5">
-                        <button
-                          onClick={() => downloadPDF(inv.id, inv.invoice_no)}
-                          className="btn-icon-only text-indigo-500"
-                          title="Download PDF"
-                        >
-                          <Download className="h-4 w-4" />
-                        </button>
-                        {inv.status !== 'cancelled' && (
-                          <button
-                            onClick={() => handleSendInvoice(inv.id, 'email')}
-                            className="btn-icon-only text-sky-500"
-                            title="Email Invoice to Customer"
-                            disabled={sendingId === inv.id}
-                          >
-                            <Mail className="h-4 w-4" />
-                          </button>
-                        )}
-                        {inv.status !== 'cancelled' && inv.customer_phone && (
-                          <button
-                            onClick={() => handleSendInvoice(inv.id, 'whatsapp')}
-                            className="btn-icon-only text-emerald-600"
-                            title="Send via WhatsApp"
-                            disabled={sendingId === inv.id}
-                          >
-                            <MessageCircle className="h-4 w-4" />
-                          </button>
-                        )}
-                        <button
-                          onClick={() => handleDuplicate(inv.id)}
-                          className="btn-icon-only text-amber-500"
-                          title="Duplicate Invoice"
-                        >
-                          <Copy className="h-4 w-4" />
-                        </button>
-                        {inv.amount_due > 0 && inv.status !== 'cancelled' && (
-                          <button
-                            onClick={() => openPayModal(inv)}
-                            className="btn-icon-only text-emerald-500"
-                            title="Record Payment"
-                          >
-                            <CreditCard className="h-4 w-4" />
-                          </button>
-                        )}
-                        <button
-                          onClick={() => openDeleteDialog(inv)}
-                          className="btn-icon-only text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/20"
-                          title="Delete Invoice"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
-                    </td>
+            <div className="record-scroll">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Invoice No</th>
+                    <th>Customer Name</th>
+                    <th>Date</th>
+                    <th>Grand Total</th>
+                    <th>Amount Due</th>
+                    <th>Status</th>
+                    <th className="text-right">Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {invoices.map((inv) => (
+                    <tr key={inv.id}>
+                      <td data-label="Invoice No">
+                        <div className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                          <FileText className="h-4 w-4 text-slate-400" /> #{inv.invoice_no}
+                        </div>
+                      </td>
+                      <td data-label="Customer Name">{inv.customer_name}</td>
+                      <td data-label="Date">{formatDate(inv.date)}</td>
+                      <td data-label="Grand Total" className="font-semibold">{formatCurrency(inv.grand_total, company?.currency_code)}</td>
+                      <td data-label="Amount Due" className={`font-semibold ${inv.amount_due > 0 ? 'text-rose-500' : 'text-emerald-500'}`}>
+                        {formatCurrency(inv.amount_due, company?.currency_code)}
+                      </td>
+                      <td data-label="Status">
+                        <Badge status={inv.status} />
+                      </td>
+                      <td data-label="Actions" className="text-right">
+                        <div className="flex justify-end gap-1.5">
+                          <button
+                            onClick={() => downloadPDF(inv.id, inv.invoice_no)}
+                            className="btn-icon-only text-indigo-500"
+                            title="Download PDF"
+                          >
+                            <Download className="h-4 w-4" />
+                          </button>
+                          {inv.status !== 'cancelled' && (
+                            <button
+                              onClick={() => handleSendInvoice(inv.id, 'email')}
+                              className="btn-icon-only text-sky-500"
+                              title="Email Invoice to Customer"
+                              disabled={sendingId === inv.id}
+                            >
+                              <Mail className="h-4 w-4" />
+                            </button>
+                          )}
+                          {inv.status !== 'cancelled' && inv.customer_phone && (
+                            <button
+                              onClick={() => handleSendInvoice(inv.id, 'whatsapp')}
+                              className="btn-icon-only text-emerald-600"
+                              title="Send via WhatsApp"
+                              disabled={sendingId === inv.id}
+                            >
+                              <MessageCircle className="h-4 w-4" />
+                            </button>
+                          )}
+                          <button
+                            onClick={() => handleDuplicate(inv.id)}
+                            className="btn-icon-only text-amber-500"
+                            title="Duplicate Invoice"
+                          >
+                            <Copy className="h-4 w-4" />
+                          </button>
+                          {inv.amount_due > 0 && inv.status !== 'cancelled' && (
+                            <button
+                              onClick={() => openPayModal(inv)}
+                              className="btn-icon-only text-emerald-500"
+                              title="Record Payment"
+                            >
+                              <CreditCard className="h-4 w-4" />
+                            </button>
+                          )}
+                          <button
+                            onClick={() => openDeleteDialog(inv)}
+                            className="btn-icon-only text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/20"
+                            title="Delete Invoice"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
 
             <Pagination
               currentPage={page}
@@ -649,8 +657,8 @@ export default function Invoices() {
           
           <div className="space-y-3">
             {fields.map((field, idx) => (
-              <div key={field.id} className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-                <div className="form-group md:col-span-3">
+              <div key={field.id} className="line-editor grid gap-3 items-end">
+                <div className="form-group">
                   <label className="form-label text-slate-400 text-[10px]">Select Product</label>
                   <select
                     className="input-field"
@@ -665,7 +673,6 @@ export default function Invoices() {
 
                 <Input
                   label="Description Details"
-                  className="md:col-span-3"
                   labelStyle="text-slate-400 text-[10px]"
                   placeholder="Items or consulting description details..."
                   required
@@ -675,18 +682,16 @@ export default function Invoices() {
                 <Input
                   label="Quantity"
                   type="number"
-                  className="md:col-span-1"
                   {...register(`items.${idx}.qty`, { required: true })}
                 />
 
                 <Input
                   label="Rate / Price"
                   type="number"
-                  className="md:col-span-2"
                   {...register(`items.${idx}.unit_price`, { required: true })}
                 />
 
-                <div className="form-group md:col-span-1.5">
+                <div className="form-group">
                   <label className="form-label text-slate-400 text-[10px]">Tax (GST)</label>
                   <select className="input-field" {...register(`items.${idx}.tax_rate`)}>
                     <option value={0}>0%</option>
@@ -697,7 +702,7 @@ export default function Invoices() {
                   </select>
                 </div>
 
-                <div className="flex justify-end pb-3 md:col-span-1">
+                <div className="flex justify-end pb-3">
                   <Button variant="danger" size="sm" onClick={() => remove(idx)} disabled={fields.length === 1}>
                     Remove
                   </Button>

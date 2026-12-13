@@ -1,3 +1,4 @@
+import PageMetrics from '../../components/PageMetrics'
 import React, { useEffect, useState } from 'react'
 import { Plus, Edit2, Trash2, Search, Mail, Phone, MapPin, Eye, FileText, Download, Calendar } from 'lucide-react'
 import { useForm } from 'react-hook-form'
@@ -155,6 +156,11 @@ export default function Customers() {
         <div style={{ position: 'relative', zIndex: 1 }}>
           <h1 className="page-banner-title">Customers Directory</h1>
           <p className="page-banner-sub">Manage customer profiles, balances, and account statements</p>
+          <PageMetrics figures={[
+            ['Customers', customers.length],
+            ['With balance', customers.filter(r => r.outstanding > 0).length],
+            ['With email', customers.filter(r => r.email).length],
+          ]} />
         </div>
         <div className="page-banner-actions">
           <button className="page-banner-btn" onClick={openCreateModal}>
@@ -188,60 +194,62 @@ export default function Customers() {
           </div>
         ) : customers.length > 0 ? (
           <div className="table-container">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Name</th>
-                  <th>Contact Info</th>
-                  <th>Outstanding Balance</th>
-                  <th>Total Invoiced</th>
-                  <th>Status</th>
-                  <th className="text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {customers.map((cust) => (
-                  <tr key={cust.id}>
-                    <td>
-                      <div className="font-semibold text-slate-900 dark:text-slate-100">{cust.name}</div>
-                      {cust.gstin && <span className="text-[10px] bg-slate-100 dark:bg-slate-700 text-slate-500 px-1.5 py-0.5 rounded font-mono">GSTIN: {cust.gstin}</span>}
-                    </td>
-                    <td>
-                      <div className="flex items-center gap-1.5 text-xs text-slate-500">
-                        <Mail className="h-3.5 w-3.5 text-slate-400" /> {cust.email || 'N/A'}
-                      </div>
-                      <div className="flex items-center gap-1.5 text-xs text-slate-500 mt-1">
-                        <Phone className="h-3.5 w-3.5 text-slate-400" /> {cust.phone || 'N/A'}
-                      </div>
-                    </td>
-                    <td className="font-semibold text-rose-500">
-                      {formatCurrency(cust.outstanding, company?.currency_code)}
-                    </td>
-                    <td>
-                      {formatCurrency(cust.total_invoiced, company?.currency_code)}
-                    </td>
-                    <td>
-                      <Badge variant={cust.is_active ? 'success' : 'slate'}>
-                        {cust.is_active ? 'Active' : 'Inactive'}
-                      </Badge>
-                    </td>
-                    <td className="text-right">
-                      <div className="flex justify-end gap-1.5">
-                        <button onClick={() => viewDetails(cust)} className="btn-icon-only text-indigo-500" title="Purchase History & Statement">
-                          <Eye className="h-4 w-4" />
-                        </button>
-                        <button onClick={() => openEditModal(cust)} className="btn-icon-only" title="Edit Customer">
-                          <Edit2 className="h-4 w-4" />
-                        </button>
-                        <button onClick={() => openDeleteDialog(cust.id)} className="btn-icon-only text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/20" title="Delete Customer">
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
-                    </td>
+            <div className="record-scroll">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>Contact Info</th>
+                    <th>Outstanding Balance</th>
+                    <th>Total Invoiced</th>
+                    <th>Status</th>
+                    <th className="text-right">Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {customers.map((cust) => (
+                    <tr key={cust.id}>
+                      <td data-label="Name">
+                        <div className="font-semibold text-slate-900 dark:text-slate-100">{cust.name}</div>
+                        {cust.gstin && <span className="text-[10px] bg-slate-100 dark:bg-slate-700 text-slate-500 px-1.5 py-0.5 rounded font-mono">GSTIN: {cust.gstin}</span>}
+                      </td>
+                      <td data-label="Contact Info">
+                        <div className="flex items-center gap-1.5 text-xs text-slate-500">
+                          <Mail className="h-3.5 w-3.5 text-slate-400" /> {cust.email || 'N/A'}
+                        </div>
+                        <div className="flex items-center gap-1.5 text-xs text-slate-500 mt-1">
+                          <Phone className="h-3.5 w-3.5 text-slate-400" /> {cust.phone || 'N/A'}
+                        </div>
+                      </td>
+                      <td data-label="Outstanding Balance" className="font-semibold text-rose-500">
+                        {formatCurrency(cust.outstanding, company?.currency_code)}
+                      </td>
+                      <td data-label="Total Invoiced">
+                        {formatCurrency(cust.total_invoiced, company?.currency_code)}
+                      </td>
+                      <td data-label="Status">
+                        <Badge variant={cust.is_active ? 'success' : 'slate'}>
+                          {cust.is_active ? 'Active' : 'Inactive'}
+                        </Badge>
+                      </td>
+                      <td data-label="Actions" className="text-right">
+                        <div className="flex justify-end gap-1.5">
+                          <button onClick={() => viewDetails(cust)} className="btn-icon-only text-indigo-500" title="Purchase History & Statement">
+                            <Eye className="h-4 w-4" />
+                          </button>
+                          <button onClick={() => openEditModal(cust)} className="btn-icon-only" title="Edit Customer">
+                            <Edit2 className="h-4 w-4" />
+                          </button>
+                          <button onClick={() => openDeleteDialog(cust.id)} className="btn-icon-only text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/20" title="Delete Customer">
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
             
             <Pagination
               currentPage={page}

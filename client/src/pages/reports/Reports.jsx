@@ -57,7 +57,7 @@ export default function Reports() {
   const hasAnyReport = plData || taxData || supplierSpendData || valuationData || agingData
 
   return (
-    <div className="space-y-6">
+    <div className="reports-view">
       {/* Page Banner */}
       <div className="page-banner">
         <div style={{ position: 'relative', zIndex: 1 }}>
@@ -170,9 +170,9 @@ export default function Reports() {
               <tbody>
                 {taxData.taxes?.map((tax, idx) => (
                   <tr key={idx}>
-                    <td className="font-bold text-slate-900 dark:text-slate-100">{tax.rate}%</td>
-                    <td>{formatCurrency(tax.taxable_amount, company?.currency_code)}</td>
-                    <td className="font-bold text-indigo-500">{formatCurrency(tax.tax_collected, company?.currency_code)}</td>
+                    <td data-label="Tax Rate (%)" className="font-bold text-slate-900 dark:text-slate-100">{tax.rate}%</td>
+                    <td data-label="Taxable Turnover Amount">{formatCurrency(tax.taxable_amount, company?.currency_code)}</td>
+                    <td data-label="Total Tax Collected" className="font-bold text-indigo-500">{formatCurrency(tax.tax_collected, company?.currency_code)}</td>
                   </tr>
                 ))}
                 {(!taxData.taxes || taxData.taxes.length === 0) && (
@@ -216,9 +216,9 @@ export default function Reports() {
               <tbody>
                 {supplierSpendData.suppliers?.map((s) => (
                   <tr key={s.supplier_id}>
-                    <td className="font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-1.5"><Truck className="h-3.5 w-3.5 text-slate-400" /> {s.supplier_name}</td>
-                    <td>{s.order_count}</td>
-                    <td className="font-bold text-indigo-500">{formatCurrency(s.total_spend, company?.currency_code)}</td>
+                    <td data-label="Supplier" className="font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-1.5"><Truck className="h-3.5 w-3.5 text-slate-400" /> {s.supplier_name}</td>
+                    <td data-label="Orders Received">{s.order_count}</td>
+                    <td data-label="Total Spend" className="font-bold text-indigo-500">{formatCurrency(s.total_spend, company?.currency_code)}</td>
                   </tr>
                 ))}
                 {(!supplierSpendData.suppliers || supplierSpendData.suppliers.length === 0) && (
@@ -267,13 +267,13 @@ export default function Reports() {
               <tbody>
                 {valuationData.products?.map((p) => (
                   <tr key={p.id}>
-                    <td>
+                    <td data-label="Product">
                       <div className="font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-1.5"><Package className="h-3.5 w-3.5 text-slate-400" /> {p.name}</div>
                       <div className="text-[10px] text-slate-400 font-mono">SKU: {p.sku || 'N/A'}</div>
                     </td>
-                    <td>{p.stock}</td>
-                    <td>{formatCurrency(p.cost_value, company?.currency_code)}</td>
-                    <td className="font-bold text-indigo-500">{formatCurrency(p.retail_value, company?.currency_code)}</td>
+                    <td data-label="Stock">{p.stock}</td>
+                    <td data-label="Cost Value">{formatCurrency(p.cost_value, company?.currency_code)}</td>
+                    <td data-label="Retail Value" className="font-bold text-indigo-500">{formatCurrency(p.retail_value, company?.currency_code)}</td>
                   </tr>
                 ))}
                 {(!valuationData.products || valuationData.products.length === 0) && (
@@ -318,14 +318,14 @@ export default function Reports() {
               <tbody>
                 {agingData.orders?.map((po) => (
                   <tr key={po.id}>
-                    <td className="font-semibold text-slate-900 dark:text-slate-100">#{po.po_no}</td>
-                    <td>{po.supplier_name || 'Unknown Supplier'}</td>
-                    <td className="capitalize">{po.status}</td>
-                    <td className="flex items-center gap-1.5">
+                    <td data-label="PO Number" className="font-semibold text-slate-900 dark:text-slate-100">#{po.po_no}</td>
+                    <td data-label="Supplier">{po.supplier_name || 'Unknown Supplier'}</td>
+                    <td data-label="Status" className="capitalize">{po.status}</td>
+                    <td data-label="Days Open" className="flex items-center gap-1.5">
                       <Clock className="h-3.5 w-3.5 text-slate-400" />
                       <span className={po.days_open > 60 ? 'text-rose-500 font-bold' : 'text-slate-600 dark:text-slate-300'}>{po.days_open} days</span>
                     </td>
-                    <td className="font-bold text-indigo-500">{formatCurrency(po.total, company?.currency_code)}</td>
+                    <td data-label="Value" className="font-bold text-indigo-500">{formatCurrency(po.total, company?.currency_code)}</td>
                   </tr>
                 ))}
                 {(!agingData.orders || agingData.orders.length === 0) && (

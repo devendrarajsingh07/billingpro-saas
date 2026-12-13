@@ -1,3 +1,4 @@
+import PageMetrics from '../../components/PageMetrics'
 import React, { useEffect, useState } from 'react'
 import { Plus, Edit2, Trash2, Search, Mail, Phone, Eye, FileText, Download, CreditCard } from 'lucide-react'
 import { useForm } from 'react-hook-form'
@@ -165,6 +166,11 @@ export default function Suppliers() {
         <div style={{ position: 'relative', zIndex: 1 }}>
           <h1 className="page-banner-title">Suppliers Directory</h1>
           <p className="page-banner-sub">Manage vendors used for purchase orders and procurement</p>
+          <PageMetrics figures={[
+            ['Suppliers', suppliers.length],
+            ['With phone', suppliers.filter(r => r.phone).length],
+            ['GST registered', suppliers.filter(r => r.gstin).length],
+          ]} />
         </div>
         <div className="page-banner-actions">
           <button className="page-banner-btn" onClick={openCreateModal}>
@@ -198,57 +204,59 @@ export default function Suppliers() {
           </div>
         ) : suppliers.length > 0 ? (
           <div className="table-container">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Name</th>
-                  <th>Contact Info</th>
-                  <th>GSTIN</th>
-                  <th>Status</th>
-                  <th className="text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {suppliers.map((sup) => (
-                  <tr key={sup.id}>
-                    <td>
-                      <div className="font-semibold text-slate-900 dark:text-slate-100">{sup.name}</div>
-                    </td>
-                    <td>
-                      <div className="flex items-center gap-1.5 text-xs text-slate-500">
-                        <Mail className="h-3.5 w-3.5 text-slate-400" /> {sup.email || 'N/A'}
-                      </div>
-                      <div className="flex items-center gap-1.5 text-xs text-slate-500 mt-1">
-                        <Phone className="h-3.5 w-3.5 text-slate-400" /> {sup.phone || 'N/A'}
-                      </div>
-                    </td>
-                    <td>
-                      {sup.gstin
-                        ? <span className="text-[10px] bg-slate-100 dark:bg-slate-700 text-slate-500 px-1.5 py-0.5 rounded font-mono">{sup.gstin}</span>
-                        : <span className="text-xs text-slate-400">N/A</span>}
-                    </td>
-                    <td>
-                      <Badge variant={sup.is_active ? 'success' : 'slate'}>
-                        {sup.is_active ? 'Active' : 'Inactive'}
-                      </Badge>
-                    </td>
-                    <td className="text-right">
-                      <div className="flex justify-end gap-1.5">
-                        <button onClick={() => viewDetails(sup)} className="btn-icon-only text-indigo-500" title="Purchase History & Payments">
-                          <Eye className="h-4 w-4" />
-                        </button>
-                        <button onClick={() => openEditModal(sup)} className="btn-icon-only" title="Edit Supplier">
-                          <Edit2 className="h-4 w-4" />
-                        </button>
-                        <button onClick={() => openDeleteDialog(sup.id)} className="btn-icon-only text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/20" title="Delete Supplier">
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
-                    </td>
+            <div className="record-scroll">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>Contact Info</th>
+                    <th>GSTIN</th>
+                    <th>Status</th>
+                    <th className="text-right">Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {suppliers.map((sup) => (
+                    <tr key={sup.id}>
+                      <td data-label="Name">
+                        <div className="font-semibold text-slate-900 dark:text-slate-100">{sup.name}</div>
+                      </td>
+                      <td data-label="Contact Info">
+                        <div className="flex items-center gap-1.5 text-xs text-slate-500">
+                          <Mail className="h-3.5 w-3.5 text-slate-400" /> {sup.email || 'N/A'}
+                        </div>
+                        <div className="flex items-center gap-1.5 text-xs text-slate-500 mt-1">
+                          <Phone className="h-3.5 w-3.5 text-slate-400" /> {sup.phone || 'N/A'}
+                        </div>
+                      </td>
+                      <td data-label="GSTIN">
+                        {sup.gstin
+                          ? <span className="text-[10px] bg-slate-100 dark:bg-slate-700 text-slate-500 px-1.5 py-0.5 rounded font-mono">{sup.gstin}</span>
+                          : <span className="text-xs text-slate-400">N/A</span>}
+                      </td>
+                      <td data-label="Status">
+                        <Badge variant={sup.is_active ? 'success' : 'slate'}>
+                          {sup.is_active ? 'Active' : 'Inactive'}
+                        </Badge>
+                      </td>
+                      <td data-label="Actions" className="text-right">
+                        <div className="flex justify-end gap-1.5">
+                          <button onClick={() => viewDetails(sup)} className="btn-icon-only text-indigo-500" title="Purchase History & Payments">
+                            <Eye className="h-4 w-4" />
+                          </button>
+                          <button onClick={() => openEditModal(sup)} className="btn-icon-only" title="Edit Supplier">
+                            <Edit2 className="h-4 w-4" />
+                          </button>
+                          <button onClick={() => openDeleteDialog(sup.id)} className="btn-icon-only text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/20" title="Delete Supplier">
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
 
             <Pagination
               currentPage={page}

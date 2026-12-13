@@ -132,7 +132,7 @@ function CompanyProfileTab({ company, updateCompany }) {
   }
 
   return (
-    <div className="card-body">
+    <div className="card-body company-profile">
       {/* Logo Upload */}
       <div className="flex items-center gap-5 mb-6 pb-6 border-b border-slate-200 dark:border-slate-700">
         <div
@@ -440,15 +440,15 @@ function TeamTab() {
             <tbody>
               {users.map((u) => (
                 <tr key={u.id}>
-                  <td className="font-semibold text-slate-900 dark:text-slate-100">
+                  <td data-label="Name" className="font-semibold text-slate-900 dark:text-slate-100">
                     {u.name} {u.id === currentUser?.id && <span className="text-[10px] text-slate-400 font-normal">(You)</span>}
                   </td>
-                  <td className="text-xs text-slate-500">{u.email}</td>
-                  <td><Badge variant="slate">{u.role_name || 'No Role'}</Badge></td>
-                  <td>
+                  <td data-label="Email" className="text-xs text-slate-500">{u.email}</td>
+                  <td data-label="Role"><Badge variant="slate">{u.role_name || 'No Role'}</Badge></td>
+                  <td data-label="Status">
                     <Badge variant={u.is_active ? 'success' : 'slate'}>{u.is_active ? 'Active' : 'Inactive'}</Badge>
                   </td>
-                  <td className="text-right">
+                  <td data-label="Actions" className="text-right">
                     <div className="flex justify-end gap-1.5">
                       {u.role_slug !== 'owner' && (
                         <>

@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import {
-  LayoutDashboard,
+  X, Waves, LayoutDashboard,
   Users,
   Package,
   FileText,
@@ -18,7 +18,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 
-export default function Sidebar() {
+export default function Sidebar({ onClose }) {
   const [collapsed, setCollapsed] = useState(false)
   const location = useLocation()
   const { logout, company } = useAuth()
@@ -41,11 +41,10 @@ export default function Sidebar() {
     <div className={`sidebar ${collapsed ? 'collapsed' : ''}`}>
       <div className="sidebar-logo">
         <div className="sidebar-logo-icon">
-          <svg className="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
+          <Waves size={23} />
         </div>
         <span className="sidebar-logo-text">BillingPro</span>
+        {onClose && <button className="ml-auto text-white" aria-label="Close navigation" onClick={onClose}><X /></button>}
       </div>
 
       {!collapsed && (
@@ -54,7 +53,7 @@ export default function Sidebar() {
             {company?.name || 'My Company'}
           </span>
           <span className="text-[10px] font-semibold text-slate-400">
-            Enterprise Plan
+            {company?.plan || 'Workspace'}
           </span>
         </div>
       )}
@@ -66,6 +65,8 @@ export default function Sidebar() {
           return (
             <Link
               key={item.path}
+              aria-label={item.label}
+              aria-current={isActive ? 'page' : undefined}
               to={item.path}
               className={`nav-item ${isActive ? 'active' : ''}`}
             >
@@ -83,6 +84,7 @@ export default function Sidebar() {
         </button>
         
         <button
+          aria-label="Toggle sidebar" hidden={!!onClose}
           onClick={() => setCollapsed(!collapsed)}
           className="nav-item w-full bg-transparent border-none flex justify-center py-2"
         >

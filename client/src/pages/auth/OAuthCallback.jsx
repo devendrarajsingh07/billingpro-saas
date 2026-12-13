@@ -56,8 +56,8 @@ export default function OAuthCallback() {
   }, [location, navigate])
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-slate-900 text-slate-100 p-4">
-      <div className="card max-w-sm w-full p-6 text-center space-y-4 border border-slate-800 bg-slate-950/40 backdrop-blur-md">
+    <div>
+      <div className="text-center space-y-4">
         {!error ? (
           <>
             <Loader2 className="h-10 w-10 text-indigo-500 animate-spin mx-auto" />

@@ -1,3 +1,4 @@
+import PageMetrics from '../../components/PageMetrics'
 import React, { useEffect, useState } from 'react'
 import { Plus, Edit2, Trash2, Search, ArrowRightLeft, AlertCircle } from 'lucide-react'
 import { useForm } from 'react-hook-form'
@@ -153,6 +154,11 @@ export default function Products() {
         <div style={{ position: 'relative', zIndex: 1 }}>
           <h1 className="page-banner-title">Product Catalog</h1>
           <p className="page-banner-sub">Manage products, stock thresholds, and pricing</p>
+          <PageMetrics figures={[
+            ['Items', products.length],
+            ['Services', products.filter(r => r.is_service).length],
+            ['Low stock', products.filter(r => !r.is_service && r.stock <= r.low_stock_threshold).length],
+          ]} />
         </div>
         <div className="page-banner-actions">
           <button className="page-banner-btn" onClick={openCreateModal}>
@@ -186,79 +192,81 @@ export default function Products() {
           </div>
         ) : products.length > 0 ? (
           <div className="table-container">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Product Details</th>
-                  <th>SKU / Barcode</th>
-                  <th>Prices (Purch / Sell)</th>
-                  <th>Current Stock</th>
-                  <th>Tracking Status</th>
-                  <th className="text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {products.map((prod) => {
-                  const isLowStock = !prod.is_service && prod.stock <= prod.low_stock_threshold
-                  return (
-                    <tr key={prod.id}>
-                      <td>
-                        <div className="font-semibold text-slate-900 dark:text-slate-100">{prod.name}</div>
-                        <div className="text-[10px] text-slate-400 truncate-text max-w-xs">{prod.description || 'No description.'}</div>
-                      </td>
-                      <td>
-                        <div className="text-xs font-mono text-slate-600 dark:text-slate-300">SKU: {prod.sku || 'N/A'}</div>
-                        {prod.barcode && <div className="text-[10px] text-slate-400 font-mono">BC: {prod.barcode}</div>}
-                      </td>
-                      <td>
-                        <div className="text-xs text-slate-500">Buy: {formatCurrency(prod.purchase_price, company?.currency_code)}</div>
-                        <div className="text-xs font-bold text-indigo-500">Sell: {formatCurrency(prod.selling_price, company?.currency_code)}</div>
-                      </td>
-                      <td>
-                        {prod.is_service ? (
-                          <span className="text-slate-400 font-medium">Service (No stock)</span>
-                        ) : (
-                          <div className="flex items-center gap-2">
-                            <span className={`font-bold ${isLowStock ? 'text-amber-500' : 'text-slate-900 dark:text-slate-100'}`}>
-                              {prod.stock} {prod.unit || 'pcs'}
-                            </span>
-                            {isLowStock && (
-                              <Badge variant="warning" className="gap-1 animate-pulse">
-                                <AlertCircle className="h-3 w-3" /> Low Stock
-                              </Badge>
-                            )}
-                          </div>
-                        )}
-                      </td>
-                      <td>
-                        <Badge variant={prod.is_active ? 'success' : 'slate'}>
-                          {prod.is_active ? 'Active' : 'Inactive'}
-                        </Badge>
-                      </td>
-                      <td className="text-right">
-                        <div className="flex justify-end gap-1.5">
-                          {!prod.is_service && (
-                            <button
-                              onClick={() => openStockModal(prod)}
-                              className="btn-icon-only text-indigo-500"
-                              title="Adjust Stock"
-                            >
-                              <ArrowRightLeft className="h-4 w-4" />
-                            </button>
+            <div className="record-scroll">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Product Details</th>
+                    <th>SKU / Barcode</th>
+                    <th>Prices (Purch / Sell)</th>
+                    <th>Current Stock</th>
+                    <th>Tracking Status</th>
+                    <th className="text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {products.map((prod) => {
+                    const isLowStock = !prod.is_service && prod.stock <= prod.low_stock_threshold
+                    return (
+                      <tr key={prod.id}>
+                        <td data-label="Product Details">
+                          <div className="font-semibold text-slate-900 dark:text-slate-100">{prod.name}</div>
+                          <div className="text-[10px] text-slate-400 truncate-text max-w-xs">{prod.description || 'No description.'}</div>
+                        </td>
+                        <td data-label="SKU / Barcode">
+                          <div className="text-xs font-mono text-slate-600 dark:text-slate-300">SKU: {prod.sku || 'N/A'}</div>
+                          {prod.barcode && <div className="text-[10px] text-slate-400 font-mono">BC: {prod.barcode}</div>}
+                        </td>
+                        <td data-label="Prices (Purch / Sell)">
+                          <div className="text-xs text-slate-500">Buy: {formatCurrency(prod.purchase_price, company?.currency_code)}</div>
+                          <div className="text-xs font-bold text-indigo-500">Sell: {formatCurrency(prod.selling_price, company?.currency_code)}</div>
+                        </td>
+                        <td data-label="Current Stock">
+                          {prod.is_service ? (
+                            <span className="text-slate-400 font-medium">Service (No stock)</span>
+                          ) : (
+                            <div className="flex items-center gap-2">
+                              <span className={`font-bold ${isLowStock ? 'text-amber-500' : 'text-slate-900 dark:text-slate-100'}`}>
+                                {prod.stock} {prod.unit || 'pcs'}
+                              </span>
+                              {isLowStock && (
+                                <Badge variant="warning" className="gap-1 animate-pulse">
+                                  <AlertCircle className="h-3 w-3" /> Low Stock
+                                </Badge>
+                              )}
+                            </div>
                           )}
-                          <button onClick={() => openEditModal(prod)} className="btn-icon-only">
-                            <Edit2 className="h-4 w-4" />
-                          </button>
-                          <button onClick={() => openDeleteDialog(prod.id)} className="btn-icon-only text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/20">
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
+                        </td>
+                        <td data-label="Tracking Status">
+                          <Badge variant={prod.is_active ? 'success' : 'slate'}>
+                            {prod.is_active ? 'Active' : 'Inactive'}
+                          </Badge>
+                        </td>
+                        <td data-label="Actions" className="text-right">
+                          <div className="flex justify-end gap-1.5">
+                            {!prod.is_service && (
+                              <button
+                                onClick={() => openStockModal(prod)}
+                                className="btn-icon-only text-indigo-500"
+                                title="Adjust Stock"
+                              >
+                                <ArrowRightLeft className="h-4 w-4" />
+                              </button>
+                            )}
+                            <button onClick={() => openEditModal(prod)} className="btn-icon-only">
+                              <Edit2 className="h-4 w-4" />
+                            </button>
+                            <button onClick={() => openDeleteDialog(prod.id)} className="btn-icon-only text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/20">
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
 
             <Pagination
               currentPage={page}

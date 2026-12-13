@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
-import { Search, Sun, Moon, Bell, User, Laptop, Package, FileText, CreditCard, ClipboardList, AlertCircle, ShoppingCart, Truck } from 'lucide-react'
+import { Waves, Menu, Search, Sun, Moon, Bell, User, Laptop, Package, FileText, CreditCard, ClipboardList, AlertCircle, ShoppingCart, Truck } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useTheme } from '../context/ThemeContext'
 import { Link, useNavigate } from 'react-router-dom'
@@ -33,7 +33,7 @@ function timeAgo(dateString) {
   return `${days}d ago`
 }
 
-export default function Topbar() {
+export default function Topbar({ onMenu }) {
   const { user, logout } = useAuth()
   const { isDark, toggleTheme } = useTheme()
   const navigate = useNavigate()
@@ -126,6 +126,24 @@ export default function Topbar() {
     }
   }
 
+  useEffect(() => {
+    function shortcut(event) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        if (document.querySelector('.modal-overlay, dialog[open]')) return
+        event.preventDefault()
+        searchRef.current.querySelector('input').focus()
+        setSearchOpen(true)
+      }
+      if (event.key === 'Escape') {
+        setSearchOpen(false)
+        setNotifOpen(false)
+        setProfileOpen(false)
+      }
+    }
+    document.addEventListener('keydown', shortcut)
+    return () => document.removeEventListener('keydown', shortcut)
+  }, [])
+
   // Search Everywhere trigger
   useEffect(() => {
     if (searchQuery.trim().length < 2) {
@@ -150,12 +168,14 @@ export default function Topbar() {
 
   return (
     <div className="topbar">
+      <button aria-label="Open navigation" className="open-menu" onClick={onMenu}><Menu /></button>
+      <Link to="/dashboard" className="vision-brand"><Waves /> BillingPro</Link>
       {/* ── Search Everywhere ── */}
       <div ref={searchRef} className="search-bar relative">
         <Search className="input-icon text-slate-400" />
         <input
           type="text"
-          placeholder="Search everywhere (Invoice #, Customer, Product SKU...)"
+          aria-label="Search workspace" placeholder="Search workspace"
           value={searchQuery}
           onChange={(e) => {
             setSearchQuery(e.target.value)
@@ -164,6 +184,7 @@ export default function Topbar() {
           onFocus={() => setSearchOpen(true)}
         />
         
+        <kbd className="shortcut">Ctrl K</kbd>
         {/* Instant Search Results Dropdown */}
         {searchOpen && (searchQuery.trim().length >= 2) && (
           <div className="absolute top-[42px] left-0 w-[480px] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl z-50 overflow-hidden">
@@ -302,13 +323,13 @@ export default function Topbar() {
       {/* ── Utility Buttons ── */}
       <div className="flex items-center gap-3">
         {/* Theme Toggle */}
-        <button onClick={toggleTheme} className="btn-icon-only">
+        <button aria-label="Toggle theme" onClick={toggleTheme} className="btn-icon-only">
           {isDark ? <Sun className="h-5 w-5 text-amber-400" /> : <Moon className="h-5 w-5" />}
         </button>
 
         {/* Notifications */}
         <div ref={notifRef} className="relative">
-          <button onClick={handleBellClick} className="btn-icon-only relative" id="notification-bell">
+          <button onClick={handleBellClick} className="btn-icon-only relative" aria-label="Notifications" id="notification-bell">
             <Bell className="h-5 w-5" />
             {unreadCount > 0 && (
               <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center leading-none shadow-sm">

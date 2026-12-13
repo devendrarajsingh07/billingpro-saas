@@ -1,3 +1,4 @@
+import PageMetrics from '../../components/PageMetrics'
 import React, { useEffect, useState } from 'react'
 import { Search, CreditCard, Calendar } from 'lucide-react'
 import api from '../../services/api'
@@ -38,6 +39,11 @@ export default function Payments() {
         <div style={{ position: 'relative', zIndex: 1 }}>
           <h1 className="page-banner-title">Payments Log</h1>
           <p className="page-banner-sub">Browse payment collections and customer transaction receipts</p>
+          <PageMetrics figures={[
+            ['Payments', payments.length],
+            ['Completed', payments.filter(r => r.status === 'completed').length],
+            ['Cash', payments.filter(r => r.method === 'cash').length],
+          ]} />
         </div>
       </div>
 
@@ -66,49 +72,51 @@ export default function Payments() {
           </div>
         ) : payments.length > 0 ? (
           <div className="table-container">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Receipt Reference</th>
-                  <th>Invoice No</th>
-                  <th>Date</th>
-                  <th>Amount</th>
-                  <th>Method</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {payments.map((pm) => (
-                  <tr key={pm.id}>
-                    <td>
-                      <div className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                        <CreditCard className="h-4 w-4 text-indigo-500" /> {pm.reference_no || `REC-${pm.id}`}
-                      </div>
-                      {pm.notes && <div className="text-[10px] text-slate-400 mt-0.5">{pm.notes}</div>}
-                    </td>
-                    <td className="font-semibold text-indigo-500">#{pm.invoice_no}</td>
-                    <td>
-                      <div className="flex items-center gap-1.5 text-xs text-slate-500">
-                        <Calendar className="h-3.5 w-3.5 text-slate-400" /> {formatDate(pm.paid_at)}
-                      </div>
-                    </td>
-                    <td className="font-bold text-emerald-500">
-                      {formatCurrency(pm.amount, company?.currency_code)}
-                    </td>
-                    <td>
-                      <span className="text-xs font-semibold bg-slate-100 dark:bg-slate-700/50 text-slate-700 dark:text-slate-300 px-2 py-1 rounded capitalize">
-                        {pm.method}
-                      </span>
-                    </td>
-                    <td>
-                      <span className="text-[10px] font-bold bg-emerald-50 text-emerald-600 px-2 py-0.5 rounded-full capitalize">
-                        {pm.status || 'completed'}
-                      </span>
-                    </td>
+            <div className="record-scroll">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Receipt Reference</th>
+                    <th>Invoice No</th>
+                    <th>Date</th>
+                    <th>Amount</th>
+                    <th>Method</th>
+                    <th>Status</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {payments.map((pm) => (
+                    <tr key={pm.id}>
+                      <td data-label="Receipt Reference">
+                        <div className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                          <CreditCard className="h-4 w-4 text-indigo-500" /> {pm.reference_no || `REC-${pm.id}`}
+                        </div>
+                        {pm.notes && <div className="text-[10px] text-slate-400 mt-0.5">{pm.notes}</div>}
+                      </td>
+                      <td data-label="Invoice No" className="font-semibold text-indigo-500">#{pm.invoice_no}</td>
+                      <td data-label="Date">
+                        <div className="flex items-center gap-1.5 text-xs text-slate-500">
+                          <Calendar className="h-3.5 w-3.5 text-slate-400" /> {formatDate(pm.paid_at)}
+                        </div>
+                      </td>
+                      <td data-label="Amount" className="font-bold text-emerald-500">
+                        {formatCurrency(pm.amount, company?.currency_code)}
+                      </td>
+                      <td data-label="Method">
+                        <span className="text-xs font-semibold bg-slate-100 dark:bg-slate-700/50 text-slate-700 dark:text-slate-300 px-2 py-1 rounded capitalize">
+                          {pm.method}
+                        </span>
+                      </td>
+                      <td data-label="Status">
+                        <span className="text-[10px] font-bold bg-emerald-50 text-emerald-600 px-2 py-0.5 rounded-full capitalize">
+                          {pm.status || 'completed'}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
 
             <Pagination
               currentPage={page}

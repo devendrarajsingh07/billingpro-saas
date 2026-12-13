@@ -1,3 +1,4 @@
+import PageMetrics from '../../components/PageMetrics'
 import React, { useEffect, useState } from 'react'
 import { History, ShieldAlert } from 'lucide-react'
 import api from '../../services/api'
@@ -34,6 +35,11 @@ export default function ActivityLog() {
         <div style={{ position: 'relative', zIndex: 1 }}>
           <h1 className="page-banner-title">System Audit Trail</h1>
           <p className="page-banner-sub">Trace user operations, entity changes, and workspace activity</p>
+          <PageMetrics figures={[
+            ['Events', logs.length],
+            ['Users', new Set(logs.map(r => r.user_name).filter(Boolean)).size],
+            ['Actions', new Set(logs.map(r => r.action).filter(Boolean)).size],
+          ]} />
         </div>
       </div>
 
@@ -59,23 +65,23 @@ export default function ActivityLog() {
                 <tbody>
                   {logs.map((log) => (
                     <tr key={log.id}>
-                      <td>
+                      <td data-label="User Details">
                         <div className="font-semibold text-slate-900 dark:text-slate-100">
                           {log.user_name || 'System Auto'}
                         </div>
                       </td>
-                      <td>
+                      <td data-label="Action">
                         <span className="text-xs font-semibold uppercase bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 px-2 py-0.5 rounded font-mono">
                           {log.action}
                         </span>
                       </td>
-                      <td className="capitalize font-medium">
+                      <td data-label="Resource Target" className="capitalize font-medium">
                         {log.entity_type} (ID: {log.entity_id})
                       </td>
-                      <td className="font-mono text-slate-500 text-xs">
+                      <td data-label="IP Address" className="font-mono text-slate-500 text-xs">
                         {log.ip_address || '::1'}
                       </td>
-                      <td className="text-slate-400 text-xs">
+                      <td data-label="Timestamp" className="text-slate-400 text-xs">
                         {log.created_at || 'N/A'}
                       </td>
                     </tr>
@@ -86,9 +92,10 @@ export default function ActivityLog() {
             {total > 15 && (
               <div className="p-4 border-t border-slate-100">
                 <Pagination
-                  page={page}
-                  total={total}
-                  limit={15}
+                  currentPage={page}
+                  totalPages={Math.ceil(total / 15)}
+                  totalItems={total}
+                  itemsPerPage={15}
                   onPageChange={(p) => setPage(p)}
                 />
               </div>

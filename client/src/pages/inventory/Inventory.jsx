@@ -1,3 +1,4 @@
+import PageMetrics from '../../components/PageMetrics'
 import React, { useEffect, useState } from 'react'
 import { Plus, ArrowDownCircle, ArrowUpCircle, SlidersHorizontal, AlertCircle, Boxes, TrendingDown } from 'lucide-react'
 import { useForm } from 'react-hook-form'
@@ -129,6 +130,17 @@ export default function Inventory() {
         <div style={{ position: 'relative', zIndex: 1 }}>
           <h1 className="page-banner-title">Inventory</h1>
           <p className="page-banner-sub">Track stock movements and monitor low-stock products</p>
+          <PageMetrics figures={tab === 'movements' ? [
+            ['Movements', movements.length],
+            ['Inbound', movements.filter(r => r.type === 'in').length],
+            ['Outbound', movements.filter(r => r.type === 'out').length],
+          ] : tab === 'lowstock' ? [
+            ['Low stock', lowStock.length],
+            ['Out of stock', lowStock.filter(p => p.stock <= 0).length],
+          ] : [
+            ['Forecasts', forecast.length],
+            ['Within 7 days', forecast.filter(p => p.days_until_stockout != null && p.days_until_stockout <= 7).length],
+          ]} />
         </div>
         <div className="page-banner-actions">
           <button className="page-banner-btn" onClick={() => openAdjustModal()}>
@@ -187,43 +199,45 @@ export default function Inventory() {
               </div>
             ) : movements.length > 0 ? (
               <div className="table-container">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>Date</th>
-                      <th>Product</th>
-                      <th>Type</th>
-                      <th>Quantity</th>
-                      <th>Reference</th>
-                      <th>Notes</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {movements.map((m) => {
-                      const meta = TYPE_META[m.type] || TYPE_META.adjustment
-                      const Icon = meta.icon
-                      return (
-                        <tr key={m.id}>
-                          <td className="text-xs text-slate-500">{formatDate(m.created_at)}</td>
-                          <td>
-                            <div className="font-semibold text-slate-900 dark:text-slate-100">{m.product_name || 'Deleted Product'}</div>
-                            {m.product_sku && <div className="text-[10px] text-slate-400 font-mono">SKU: {m.product_sku}</div>}
-                          </td>
-                          <td>
-                            <span className={`flex items-center gap-1.5 text-xs font-semibold ${meta.className}`}>
-                              <Icon className="h-3.5 w-3.5" /> {meta.label}
-                            </span>
-                          </td>
-                          <td className={`font-bold ${meta.className}`}>
-                            {m.type === 'out' ? '-' : m.quantity >= 0 ? '+' : ''}{Math.abs(m.quantity)} {m.product_unit || ''}
-                          </td>
-                          <td className="text-xs text-slate-500">{m.reference || 'N/A'}</td>
-                          <td className="text-xs text-slate-500 max-w-xs truncate-text">{m.notes || 'N/A'}</td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
+                <div className="record-scroll">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>Date</th>
+                        <th>Product</th>
+                        <th>Type</th>
+                        <th>Quantity</th>
+                        <th>Reference</th>
+                        <th>Notes</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {movements.map((m) => {
+                        const meta = TYPE_META[m.type] || TYPE_META.adjustment
+                        const Icon = meta.icon
+                        return (
+                          <tr key={m.id}>
+                            <td data-label="Date" className="text-xs text-slate-500">{formatDate(m.created_at)}</td>
+                            <td data-label="Product">
+                              <div className="font-semibold text-slate-900 dark:text-slate-100">{m.product_name || 'Deleted Product'}</div>
+                              {m.product_sku && <div className="text-[10px] text-slate-400 font-mono">SKU: {m.product_sku}</div>}
+                            </td>
+                            <td data-label="Type">
+                              <span className={`flex items-center gap-1.5 text-xs font-semibold ${meta.className}`}>
+                                <Icon className="h-3.5 w-3.5" /> {meta.label}
+                              </span>
+                            </td>
+                            <td data-label="Quantity" className={`font-bold ${meta.className}`}>
+                              {m.type === 'out' ? '-' : m.quantity >= 0 ? '+' : ''}{Math.abs(m.quantity)} {m.product_unit || ''}
+                            </td>
+                            <td data-label="Reference" className="text-xs text-slate-500">{m.reference || 'N/A'}</td>
+                            <td data-label="Notes" className="text-xs text-slate-500 max-w-xs truncate-text">{m.notes || 'N/A'}</td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
 
                 <Pagination
                   currentPage={page}
@@ -263,17 +277,17 @@ export default function Inventory() {
                 <tbody>
                   {lowStock.map((p) => (
                     <tr key={p.id}>
-                      <td>
+                      <td data-label="Product">
                         <div className="font-semibold text-slate-900 dark:text-slate-100">{p.name}</div>
                         <div className="text-[10px] text-slate-400 font-mono">SKU: {p.sku || 'N/A'}</div>
                       </td>
-                      <td>
+                      <td data-label="Current Stock">
                         <span className="font-bold text-amber-500 flex items-center gap-1.5">
                           <AlertCircle className="h-3.5 w-3.5" /> {p.stock} {p.unit || 'pcs'}
                         </span>
                       </td>
-                      <td className="text-slate-500">{p.low_stock_threshold} {p.unit || 'pcs'}</td>
-                      <td className="text-right">
+                      <td data-label="Threshold" className="text-slate-500">{p.low_stock_threshold} {p.unit || 'pcs'}</td>
+                      <td data-label="Actions" className="text-right">
                         <Button variant="secondary" size="sm" onClick={() => openAdjustModal(p.id)} icon={Boxes}>
                           Restock
                         </Button>
@@ -316,19 +330,19 @@ export default function Inventory() {
                 <tbody>
                   {forecast.map((p) => (
                     <tr key={p.id}>
-                      <td>
+                      <td data-label="Product">
                         <div className="font-semibold text-slate-900 dark:text-slate-100">{p.name}</div>
                         <div className="text-[10px] text-slate-400 font-mono">SKU: {p.sku || 'N/A'}</div>
                       </td>
-                      <td>{p.stock} {p.unit || 'pcs'}</td>
-                      <td className="text-slate-500">{p.daily_velocity} {p.unit || 'pcs'}/day</td>
-                      <td>
+                      <td data-label="Current Stock">{p.stock} {p.unit || 'pcs'}</td>
+                      <td data-label="Daily Velocity" className="text-slate-500">{p.daily_velocity} {p.unit || 'pcs'}/day</td>
+                      <td data-label="Runs Out In">
                         <span className={`font-bold flex items-center gap-1.5 ${p.days_until_stockout <= 7 ? 'text-rose-500' : 'text-amber-500'}`}>
                           <TrendingDown className="h-3.5 w-3.5" /> {p.days_until_stockout} days
                         </span>
                       </td>
-                      <td className="text-slate-500">{p.projected_stockout_date}</td>
-                      <td className="text-right">
+                      <td data-label="Projected Date" className="text-slate-500">{p.projected_stockout_date}</td>
+                      <td data-label="Actions" className="text-right">
                         <Button variant="secondary" size="sm" onClick={() => openAdjustModal(p.id)} icon={Boxes}>
                           Restock
                         </Button>

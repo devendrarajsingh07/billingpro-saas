@@ -1,3 +1,4 @@
+import PageMetrics from '../../components/PageMetrics'
 import React, { useEffect, useState } from 'react'
 import { Plus, Search, ClipboardList, Eye, Trash2, Truck, Send, XCircle } from 'lucide-react'
 import { useForm, useFieldArray } from 'react-hook-form'
@@ -211,6 +212,11 @@ export default function PurchaseOrders() {
         <div style={{ position: 'relative', zIndex: 1 }}>
           <h1 className="page-banner-title">Purchase Orders</h1>
           <p className="page-banner-sub">Order stock from suppliers and receive goods into inventory</p>
+          <PageMetrics figures={[
+            ['Orders', purchaseOrders.length],
+            ['Sent', purchaseOrders.filter(r => r.status === 'sent').length],
+            ['Received', purchaseOrders.filter(r => r.status === 'received').length],
+          ]} />
         </div>
         <div className="page-banner-actions">
           <button className="page-banner-btn" onClick={openCreateModal}>
@@ -257,73 +263,75 @@ export default function PurchaseOrders() {
           </div>
         ) : purchaseOrders.length > 0 ? (
           <div className="table-container">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>PO Number</th>
-                  <th>Supplier</th>
-                  <th>Date</th>
-                  <th>Total</th>
-                  <th>Status</th>
-                  <th className="text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {purchaseOrders.map((po) => {
-                  const NextIcon = STATUS_ACTION_ICON[po.status]
-                  return (
-                    <tr key={po.id}>
-                      <td>
-                        <div className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                          <ClipboardList className="h-4 w-4 text-slate-400" /> #{po.po_no}
-                        </div>
-                      </td>
-                      <td>{po.supplier_name || 'Unknown Supplier'}</td>
-                      <td>{formatDate(po.date)}</td>
-                      <td className="font-semibold">{formatCurrency(po.total, company?.currency_code)}</td>
-                      <td>
-                        <Badge status={po.status} />
-                      </td>
-                      <td className="text-right">
-                        <div className="flex justify-end gap-1.5">
-                          {NextIcon && (
-                            <button
-                              onClick={() => advanceStatus(po)}
-                              disabled={saving}
-                              className="btn-icon-only text-emerald-500"
-                              title={STATUS_ACTION_LABEL[po.status]}
-                            >
-                              <NextIcon className="h-4 w-4" />
+            <div className="record-scroll">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>PO Number</th>
+                    <th>Supplier</th>
+                    <th>Date</th>
+                    <th>Total</th>
+                    <th>Status</th>
+                    <th className="text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {purchaseOrders.map((po) => {
+                    const NextIcon = STATUS_ACTION_ICON[po.status]
+                    return (
+                      <tr key={po.id}>
+                        <td data-label="PO Number">
+                          <div className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                            <ClipboardList className="h-4 w-4 text-slate-400" /> #{po.po_no}
+                          </div>
+                        </td>
+                        <td data-label="Supplier">{po.supplier_name || 'Unknown Supplier'}</td>
+                        <td data-label="Date">{formatDate(po.date)}</td>
+                        <td data-label="Total" className="font-semibold">{formatCurrency(po.total, company?.currency_code)}</td>
+                        <td data-label="Status">
+                          <Badge status={po.status} />
+                        </td>
+                        <td data-label="Actions" className="text-right">
+                          <div className="flex justify-end gap-1.5">
+                            {NextIcon && (
+                              <button
+                                onClick={() => advanceStatus(po)}
+                                disabled={saving}
+                                className="btn-icon-only text-emerald-500"
+                                title={STATUS_ACTION_LABEL[po.status]}
+                              >
+                                <NextIcon className="h-4 w-4" />
+                              </button>
+                            )}
+                            <button onClick={() => openViewModal(po)} className="btn-icon-only" title="View Details">
+                              <Eye className="h-4 w-4" />
                             </button>
-                          )}
-                          <button onClick={() => openViewModal(po)} className="btn-icon-only" title="View Details">
-                            <Eye className="h-4 w-4" />
-                          </button>
-                          {po.status !== 'cancelled' && (
-                            <button
-                              onClick={() => openCancelDialog(po)}
-                              className="btn-icon-only text-amber-500"
-                              title="Cancel Purchase Order"
-                            >
-                              <XCircle className="h-4 w-4" />
-                            </button>
-                          )}
-                          {po.status !== 'received' && (
-                            <button
-                              onClick={() => openDeleteDialog(po)}
-                              className="btn-icon-only text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/20"
-                              title="Delete Purchase Order"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
+                            {po.status !== 'cancelled' && (
+                              <button
+                                onClick={() => openCancelDialog(po)}
+                                className="btn-icon-only text-amber-500"
+                                title="Cancel Purchase Order"
+                              >
+                                <XCircle className="h-4 w-4" />
+                              </button>
+                            )}
+                            {po.status !== 'received' && (
+                              <button
+                                onClick={() => openDeleteDialog(po)}
+                                className="btn-icon-only text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/20"
+                                title="Delete Purchase Order"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
 
             <Pagination
               currentPage={page}
@@ -378,8 +386,8 @@ export default function PurchaseOrders() {
 
           <div className="space-y-3">
             {fields.map((field, idx) => (
-              <div key={field.id} className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-                <div className="form-group md:col-span-3">
+              <div key={field.id} className="line-editor grid gap-3 items-end">
+                <div className="form-group">
                   <label className="form-label text-slate-400 text-[10px]">Select Product (Optional)</label>
                   <select
                     className="input-field"
@@ -393,7 +401,6 @@ export default function PurchaseOrders() {
 
                 <Input
                   label="Description"
-                  className="md:col-span-3"
                   labelStyle="text-slate-400 text-[10px]"
                   placeholder="Item description..."
                   required
@@ -403,18 +410,16 @@ export default function PurchaseOrders() {
                 <Input
                   label="Quantity"
                   type="number"
-                  className="md:col-span-2"
                   {...register(`items.${idx}.qty`, { required: true, min: 0.01 })}
                 />
 
                 <Input
                   label="Unit Cost"
                   type="number"
-                  className="md:col-span-2"
                   {...register(`items.${idx}.unit_price`, { required: true, min: 0 })}
                 />
 
-                <div className="form-group md:col-span-1">
+                <div className="form-group">
                   <label className="form-label text-slate-400 text-[10px]">Tax %</label>
                   <select className="input-field" {...register(`items.${idx}.tax_rate`)}>
                     <option value={0}>0%</option>
@@ -425,7 +430,7 @@ export default function PurchaseOrders() {
                   </select>
                 </div>
 
-                <div className="flex justify-end pb-3 md:col-span-1">
+                <div className="flex justify-end pb-3">
                   <Button variant="danger" size="sm" onClick={() => remove(idx)} disabled={fields.length === 1}>
                     Remove
                   </Button>
@@ -519,11 +524,11 @@ export default function PurchaseOrders() {
                 <tbody>
                   {(selectedPO.items || []).map((item) => (
                     <tr key={item.id}>
-                      <td>{item.description}{item.product_sku && <span className="text-[10px] text-slate-400 ml-1">({item.product_sku})</span>}</td>
-                      <td>{item.qty}</td>
-                      <td>{item.received_qty}</td>
-                      <td>{formatCurrency(item.unit_price, company?.currency_code)}</td>
-                      <td className="font-semibold">{formatCurrency(item.total, company?.currency_code)}</td>
+                      <td data-label="Description">{item.description}{item.product_sku && <span className="text-[10px] text-slate-400 ml-1">({item.product_sku})</span>}</td>
+                      <td data-label="Qty Ordered">{item.qty}</td>
+                      <td data-label="Qty Received">{item.received_qty}</td>
+                      <td data-label="Unit Cost">{formatCurrency(item.unit_price, company?.currency_code)}</td>
+                      <td data-label="Total" className="font-semibold">{formatCurrency(item.total, company?.currency_code)}</td>
                     </tr>
                   ))}
                 </tbody>
